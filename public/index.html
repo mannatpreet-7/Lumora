@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Lumora - a shared galaxy of happy moments.">
+<title>Lumora - a shared galaxy of happy moments</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+/* Opened by double-clicking the file? The API only exists on the server, so jump there. */
+if (location.protocol === 'file:') {
+  document.documentElement.style.background = '#000';
+  location.replace('http://localhost:3000/');
+}
+</script>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{
+  --ink:#070b1f; --dusk:#1a1245; --text:#eef0ff; --muted:#9aa0d0;
+  --panel:rgba(14,18,48,.72); --line:rgba(255,255,255,.14);
+  --joy:#ffd86b; --love:#ff7eb6; --thanks:#7dffb2; --win:#6bd6ff; --laugh:#b79cff;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--text);
+  font-family:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  -webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(120% 90% at 50% 110%,#3a1f6e 0%,var(--dusk) 38%,var(--ink) 75%)}
+canvas#sky{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+header{position:fixed;top:0;left:0;right:0;z-index:4;display:flex;justify-content:space-between;
+  align-items:flex-start;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 0;pointer-events:none}
+header>*{pointer-events:auto}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(22px,4vw,38px);line-height:1.05;letter-spacing:-.01em}
+h1 em{font-weight:400;color:var(--joy);font-style:italic}
+.sub{color:var(--muted);font-size:14px;margin-top:6px;max-width:34ch}
+.tools{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:999px;
+  padding:8px 14px;font:500 13px 'Manrope',sans-serif;cursor:pointer;backdrop-filter:blur(8px);
+  transition:border-color .15s,background .15s,transform .1s;white-space:nowrap}
+.pill:hover{border-color:rgba(255,255,255,.4)}
+.pill:active{transform:scale(.97)}
+.pill.on{background:rgba(255,216,107,.16);border-color:var(--joy)}
+.pill:disabled{opacity:.55;cursor:progress}
+.pill:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--joy);outline-offset:2px}
+.live{display:flex;align-items:center;gap:8px;cursor:default}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--thanks);box-shadow:0 0 8px var(--thanks);animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.45;transform:scale(.85)}}
+#qrPanel{background:#fff;padding:8px;border-radius:12px;display:none;text-align:center;color:#0b1030;font:600 11px 'Manrope',sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#qrPanel.show{display:block}
+#qrPanel svg{display:block;width:104px;height:104px;margin:0 auto 5px}
+.composer{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);
+  width:min(680px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:22px;
+  padding:14px;backdrop-filter:blur(14px);z-index:4;box-shadow:0 18px 60px -20px rgba(0,0,0,.9)}
+.composer textarea{width:100%;resize:none;background:transparent;border:0;color:var(--text);
+  font:400 18px/1.35 'Cormorant Garamond',Georgia,serif;height:52px;outline-offset:4px}
+.composer textarea::placeholder{color:#7d84b8}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.moods{display:flex;gap:6px}
+.mood{border:1.5px solid var(--line);background:transparent;color:var(--text);width:38px;height:38px;
+  border-radius:50%;font-size:18px;cursor:pointer;transition:transform .15s,box-shadow .2s,border-color .2s;position:relative}
+.mood:hover{transform:translateY(-2px)}
+.mood[aria-pressed=true]{border-color:var(--c);box-shadow:0 0 14px var(--c);background:rgba(255,255,255,.06)}
+.mood.auto::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:1px dashed var(--c);opacity:.75;animation:spin 9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.name{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--text);border-radius:999px;
+  padding:9px 14px;font:400 14px 'Manrope';width:130px;min-width:0}
+.name::placeholder{color:#7d84b8}
+.count{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.count.warn{color:var(--love)}
+.send{background:var(--joy);color:#241a00;border:0;border-radius:999px;padding:11px 20px;font:600 15px 'Manrope';cursor:pointer;
+  transition:transform .12s,filter .15s;white-space:nowrap}
+.send:hover{filter:brightness(1.06)}
+.send:active{transform:scale(.97)}
+.send:disabled{opacity:.5;cursor:progress}
+.card{position:fixed;z-index:6;width:min(310px,calc(100% - 24px));background:rgba(12,15,42,.95);
+  border:1px solid var(--c);box-shadow:0 0 44px -8px var(--c);border-radius:18px;padding:18px 16px 14px;
+  display:none;backdrop-filter:blur(10px)}
+.card.open{display:block;animation:pop .2s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+.card p{font:400 20px/1.3 'Cormorant Garamond',Georgia,serif;padding-right:12px}
+.card .who{color:var(--muted);font-size:12px;margin-top:8px}
+.card .x{position:absolute;top:6px;right:8px;background:none;border:0;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:4px 6px}
+.card .x:hover{color:#fff}
+.reacts{display:flex;gap:6px;margin-top:12px}
+.reacts button{flex:1;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;
+  color:var(--text);padding:8px 0;font:500 14px 'Manrope';cursor:pointer;font-variant-numeric:tabular-nums;transition:background .15s,transform .12s}
+.reacts button:hover{background:rgba(255,255,255,.16)}
+.reacts button.bump{animation:bump .32s ease-out}
+@keyframes bump{40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.toast{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 160px);left:50%;transform:translateX(-50%) translateY(6px);
+  background:var(--panel);border:1px solid var(--line);padding:9px 16px;border-radius:999px;font-size:13px;
+  opacity:0;transition:opacity .28s,transform .28s;pointer-events:none;white-space:nowrap;max-width:calc(100% - 32px);
+  overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(10px);z-index:7}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:640px){
+  h1{font-size:clamp(20px,6.4vw,26px)}
+  .sub{display:none}#qrPanel{display:none!important}
+  .composer{padding:11px;border-radius:18px}
+  .composer textarea{height:44px;font-size:16px}
+  .toast{bottom:calc(env(safe-area-inset-bottom,0px) + 158px)}
+  .tools{gap:7px}.pill{padding:7px 11px;font-size:12px}
+  /* mood row on its own line, then name + send share the next one */
+  .bar{gap:7px;margin-top:9px}
+  .moods{flex:1 1 100%;justify-content:space-between}
+  .mood{width:36px;height:36px;font-size:17px}
+  .name{flex:1 1 auto;width:auto;min-width:0}
+  .count{display:none}
+  .send{flex:0 0 auto;padding:10px 16px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
+/* ---- polish layer: black galaxy, quiet controls, mood-tinted accents ---- */
+:root{--mc:#ffd86b}
+html{background:#000}
+body{background:linear-gradient(180deg,#000 0%,#060607 35%,#111114 70%,#222227 100%) fixed}
+h1{font-size:clamp(18px,2.4vw,25px);font-weight:400;font-style:italic;letter-spacing:0}
+h1 em{color:inherit;opacity:.65}
+.sub{font-size:12.5px;opacity:.65;margin-top:4px}
+.row{gap:18px;align-items:center}
+.pill{background:none;border:0;border-bottom:1px solid transparent;border-radius:0;padding:4px 1px;color:var(--muted);backdrop-filter:none;font-size:12.5px;letter-spacing:.03em}
+.pill:hover{color:#fff;border-color:transparent}
+.pill.on{background:none;color:#fff;border-bottom-color:rgba(255,255,255,.7)}
+.pill:disabled{opacity:.5}
+#conSel{background:none;border:0;border-bottom:1px solid rgba(255,255,255,.25);color:var(--muted);font:12.5px 'Manrope',sans-serif;padding:3px 2px;cursor:pointer;max-width:150px}
+#conSel option{background:#000;color:#eef0ff}#conSel:hover{color:#fff}
+#legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px}
+.chip{background:none;border:0;color:var(--muted);font:12px 'Manrope',sans-serif;display:flex;gap:7px;align-items:center;cursor:pointer;padding:3px 0;transition:color .15s}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 9px var(--c)}
+.chip b{font-weight:400;opacity:.45;font-variant-numeric:tabular-nums}
+.chip:hover,.chip[aria-pressed=true]{color:#fff}
+.chip[aria-pressed=true] i{box-shadow:0 0 14px 2px var(--c)}
+.composer{background:rgba(3,3,9,.8);border:1px solid rgba(255,255,255,.1);border-radius:14px;backdrop-filter:blur(6px);box-shadow:0 0 70px -24px var(--mc);transition:box-shadow .4s}
+.moods{gap:13px;align-items:center}
+.mood{width:20px;height:20px;border-radius:50%;font-size:0;background:var(--c);border:2px solid transparent;opacity:.5;box-shadow:0 0 10px -2px var(--c)}
+.mood:hover{transform:none;opacity:.85}
+.mood[aria-pressed=true]{opacity:1;border-color:#fff;box-shadow:0 0 16px var(--c);background:var(--c)}
+.mood.auto::after{inset:-6px}
+.name{border-radius:8px;background:transparent}
+.photo{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 12px;font:13px 'Manrope',sans-serif;cursor:pointer}
+.photo:hover{color:#fff}
+#thumb{width:34px;height:34px;object-fit:cover;border-radius:6px;cursor:pointer}
+#thumb[hidden]{display:none}
+.send{background:transparent;color:var(--mc);border:1px solid var(--mc);border-radius:8px;padding:9px 18px;font-size:14px}
+.send:hover{background:var(--mc);color:#000;filter:none}
+.card{background:rgba(2,2,8,.95);border-radius:12px;backdrop-filter:none;width:min(320px,calc(100% - 24px))}
+.card img{display:block;width:100%;max-height:200px;object-fit:cover;border-radius:8px;margin-bottom:12px}
+.card img[hidden]{display:none}
+.card .note{font:italic 400 14px 'Cormorant Garamond',serif;color:var(--c);margin-top:8px}
+.card .note:empty,.card .cc:empty{display:none}
+.card .cc{font-size:12px;color:var(--c);margin-top:6px}
+.reacts button{border-radius:8px}
+#wishBtn{width:100%;margin-top:8px;background:none;border:1px solid var(--c);color:var(--c);border-radius:8px;padding:8px;font:500 13px 'Manrope',sans-serif;cursor:pointer}
+#wishBtn:hover{background:var(--c);color:#000}
+.toast{background:rgba(2,2,8,.92);backdrop-filter:none;border-radius:8px}
+#qrPanel{border-radius:8px;padding:8px 8px 6px}
+#qrBox{cursor:zoom-in}
+#qrPanel.big svg{width:260px;height:260px}
+#qrUrl{font:500 10px 'Manrope',sans-serif;color:#333;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 auto}
+#qrPanel.big #qrUrl{max-width:260px}
+#qrEdit{background:none;border:0;color:#5b3fd0;font:600 10px 'Manrope',sans-serif;cursor:pointer;text-decoration:underline;margin-top:3px}
+@media (max-width:640px){.row{gap:12px}#legend{gap:12px;margin-top:10px}.mood{width:24px;height:24px}.moods{flex:1 1 100%;justify-content:flex-start;gap:16px}}
+h1{font-family:'Cormorant Garamond',serif;font-style:normal;font-weight:500;font-size:clamp(30px,3.4vw,44px);letter-spacing:.16em;line-height:1}
+.sub{font:italic 400 18px/1.2 'Cormorant Garamond',serif;opacity:.75;margin-top:8px;max-width:none}
+.composer textarea{font-size:22px;line-height:1.25}
+.card p{font-size:26px;line-height:1.18}
+.card .note{font-size:17px}
+body,button,input,select{font-family:'Manrope',system-ui,sans-serif}
+@media (max-width:640px){h1{font-size:28px}.composer textarea{font-size:20px}}
+#dial{position:fixed;top:20px;left:50%;transform:translateX(-50%);width:min(460px,34vw);height:44px;z-index:3;pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+#dial::before{content:'';position:absolute;left:0;right:0;top:9px;height:1px;background:rgba(255,255,255,.16)}
+#dial::after{content:'';position:absolute;left:50%;top:2px;width:1px;height:14px;background:rgba(255,255,255,.5)}
+#dial button{position:absolute;top:4px;transform:translateX(-50%);background:none;border:0;padding:0;cursor:pointer;pointer-events:auto;
+  display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--c);font:500 10.5px 'Manrope',sans-serif;letter-spacing:.04em;white-space:nowrap}
+#dial button i{width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);display:block;margin-top:0}
+#dial button:hover{color:#fff}
+@media(max-width:900px){#dial{display:none}}
+</style>
+</head>
+<body>
+<div id="dial" aria-label="Sky compass"></div>
+<canvas id="sky" aria-label="Shared night sky of happy moments" role="img"></canvas>
+
+<header>
+  <div>
+    <h1>Lumora</h1>
+    <p class="sub">A shared galaxy of happy moments.</p>
+    <div id="legend" role="group" aria-label="Filter by mood"></div>
+  </div>
+  <div class="tools">
+    <div class="row">
+      <span class="pill live"><span class="dot"></span><span id="presence">1</span> watching</span>
+      <select id="conSel" aria-label="Highlight a constellation"><option value="">All constellations</option></select>
+      <button class="pill" id="btnSound" aria-pressed="false" title="Toggle sound">Sound off</button>
+      <button class="pill on" id="btnConst" aria-pressed="true">Show constellations</button>
+      <button class="pill" id="btnReplay">Replay today's sky</button>
+    </div>
+    <div id="qrPanel"><div id="qrBox" title="Click to enlarge"></div><div id="qrUrl"></div><button type="button" id="qrEdit">Use a public link</button></div>
+  </div>
+</header>
+
+<div class="card" id="card" role="dialog" aria-live="polite" aria-label="Moment">
+  <button class="x" id="cardX" aria-label="Close">&times;</button>
+  <img id="cImg" alt="" hidden>
+  <p id="cText"></p>
+  <div class="note" id="cNote"></div>
+  <div class="who" id="cWho"></div>
+  <div class="cc" id="cConst"></div>
+  <div class="reacts" id="cReacts"></div>
+  <button type="button" id="wishBtn">Make a wish</button>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<form class="composer" id="form" autocomplete="off">
+  <label class="sr" for="text">Your happy moment</label>
+  <textarea id="text" maxlength="140" placeholder="What made you smile today?" rows="2"></textarea>
+  <div class="bar">
+    <div class="moods" id="moods" role="group" aria-label="Mood"></div>
+    <label class="sr" for="name">Your name</label>
+    <button type="button" class="photo" id="photoBtn">Photo</button><input type="file" id="photoIn" accept="image/*" hidden><img id="thumb" alt="Attached photo, click to remove" hidden>
+    <input class="name" id="name" maxlength="20" placeholder="Your name" autocomplete="nickname">
+    <span class="count" id="count">0 / 140</span>
+    <button class="send" id="send" type="submit">Release star</button>
+  </div>
+</form>
+
+<script>
+'use strict';
+
+/* ============================================================
+   config
+   ============================================================ */
+const MOODS = {
+  joy:    { emoji: '☀️', color: '#ffd86b', label: 'Joy',       degree: 0 },
+  love:   { emoji: '💗', color: '#ff7eb6', label: 'Love',      degree: 3 },
+  thanks: { emoji: '🌿', color: '#7dffb2', label: 'Gratitude', degree: 2 },
+  win:    { emoji: '🏆', color: '#6bd6ff', label: 'Win',       degree: 5 },
+  laugh:  { emoji: '😂', color: '#b79cff', label: 'Laugh',     degree: 1 }
+};
+const REACTS = { spark: '✨', heart: '❤️', laugh: '😂', clap: '🙌' };
+const MAX_LEN = 140;
+async function api(url, body, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    } catch (e) {
+      if (i === tries - 1) throw e;
+      await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+    }
+  }
+}
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ============================================================
+   canvas setup
+   ============================================================ */
+const cv = document.getElementById('sky');
+const ctx = cv.getContext('2d', { alpha: true });
+let W = 0, H = 0, DPR = 1;
+let bg = [], nebula = null, fg = [];
+const TAU = Math.PI * 2;
+let F = 1000;                         // pixels per radian: the sky is a 360-degree panorama
+let yaw = 0, pitch = 0.02, tYaw = 0, tPitch = 0.02, lastPan = 0, placed = 0;
+const fgSprite = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(190,200,255,1)'); rg.addColorStop(1, 'rgba(190,200,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); return c; })();
+
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR);
+  cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  F = Math.max(W / 1.5, 640);
+  const count = Math.round((TAU * F * 1.7 * F) / 5200);
+  bg = Array.from({ length: count }, () => ({
+    a: Math.random() * TAU,
+    e: (Math.random() - 0.5) * 1.7,
+    r: Math.random() * 1.3 + 0.25,
+    p: Math.random() * 6.28,
+    s: 0.4 + Math.random() * 1.6,
+    d: 0.25 + Math.random() * 0.75
+  }));
+  fg = Array.from({ length: 12 }, () => ({ x: Math.random(), y: Math.random(), r: 40 + Math.random() * 90, d: 0.6 + Math.random() * 0.9, a: 0.035 + Math.random() * 0.05, p: Math.random() * 6.28 }));
+
+  // the whole 360-degree backdrop is baked once per resize (half resolution)
+  nebula = document.createElement('canvas');
+  nebula.width = Math.max(1, Math.ceil(TAU * F / 2));
+  nebula.height = Math.max(1, Math.ceil((H + 0.7 * F) / 2));
+  const g = nebula.getContext('2d');
+  const nw = nebula.width, nh = nebula.height;
+  const tints = ['rgba(150,150,185,.07)', 'rgba(110,125,170,.06)', 'rgba(170,150,175,.05)', 'rgba(100,130,150,.05)'];
+  for (let i = 0; i < 14; i++) {
+    const x = (i / 14 + Math.random() * 0.05) * nw, y = nh * (0.3 + Math.random() * 0.4), r = nh * (0.22 + Math.random() * 0.25);
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, tints[i % 4]); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // milky-way: a dusty band wrapping all the way round the sky
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < nw * nh / 10; i++) {
+    const t = Math.random(), off = (Math.random() + Math.random() + Math.random() - 1.5) * nh * 0.18;
+    g.fillStyle = `rgba(${185 + Math.random() * 60 | 0},${190 + Math.random() * 55 | 0},255,${Math.random() * 0.5})`;
+    g.fillRect(t * nw, nh * 0.5 + Math.sin(t * TAU) * nh * 0.16 + off, 1, 1);
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+addEventListener('resize', resize, { passive: true });
+addEventListener('orientationchange', () => setTimeout(resize, 250));
+resize();
+
+/* ============================================================
+   state
+   ============================================================ */
+const starMap = new Map();   // id -> { m, visible, born, launchAt }
+const flying = [];           // shooting stars in motion
+const sparks = [];           // particle burst
+let showConst = true;
+let hoverId = null;
+let openId = null;
+let selectedMood = 'joy';
+let moodManual = false;
+let replaying = false;
+let replayToken = 0;
+let selCon = null, CONMAP = {}, filterMood = null, CONS = [], booted = false, imgData = null;
+const doneSet = new Set();
+
+const totalReacts = (m) => {
+  const r = m.reactions || {};
+  return (r.spark || 0) + (r.heart || 0) + (r.laugh || 0) + (r.clap || 0);
+};
+
+/* ---- 3D camera: parallax by depth. Mouse / phone tilt steers it; it also drifts on its own. ---- */
+let camX = 0, camY = 0, tgtX = 0, tgtY = 0, lastInput = 0;
+const _zc = new Map();
+function zOf(key) {            // stable depth 0 (far) .. 1 (near) for any star
+  key = String(key);
+  let z = _zc.get(key);
+  if (z === undefined) { let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); } z = ((h >>> 0) % 1000) / 1000; _zc.set(key, z); }
+  return z;
+}
+const zOfM = (m) => zOf(m.c ? m.c.id + ':' + m.c.i : m.id);
+const PAR = 34;                // max parallax in px for the nearest layer
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { tgtX = (e.clientX / W - 0.5) * 2; tgtY = (e.clientY / H - 0.5) * 2; lastInput = performance.now(); } }, { passive: true });
+addEventListener('deviceorientation', (e) => {
+  if (e.gamma == null) return;
+  tgtX = Math.max(-1, Math.min(1, e.gamma / 25)); tgtY = Math.max(-1, Math.min(1, (e.beta - 50) / 25)); lastInput = performance.now();
+}, { passive: true });
+function stepCamera(now) {
+  if (now - lastInput > 3500) { tgtX = Math.sin(now / 5200) * 0.7; tgtY = Math.cos(now / 6700) * 0.45; }
+  camX += (tgtX - camX) * 0.045; camY += (tgtY - camY) * 0.045;
+  const idle = now - lastPan > 9000 && !reduceMotion && !openId && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
+  if (idle) tYaw += 0.0004;
+  yaw += (tYaw - yaw) * 0.12; pitch += (tPitch - pitch) * 0.12;
+  updateDial();
+}
+const dialEl = document.getElementById('dial'); let dialBtns = null;
+function buildDial() {
+  if (!CONS.length) return;
+  ensurePlace(); dialEl.innerHTML = '';
+  dialBtns = CONS.map((d) => {
+    const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', MOODS[d.mood].color);
+    b.innerHTML = '<i></i><span>' + d.name + '</span>'; b.onclick = () => turnToCon(d.id);
+    dialEl.appendChild(b); return [d, b];
+  });
+}
+function updateDial() {
+  if (!dialBtns) return;
+  for (const [d, b] of dialBtns) { const w = wrapPi(d.az - yaw) / Math.PI; b.style.left = (50 + w * 50) + '%'; }
+}
+function turnToCon(id) { const d = CONMAP[id]; ensurePlace(); if (!d || d.az == null) return; tYaw += wrapPi(d.az - tYaw); tPitch = 0.02; lastPan = performance.now(); }
+
+/* Keep stars clear of the header and the composer. */
+const wrapPi = (a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+const projX = (az) => W / 2 + wrapPi(az - yaw) * F;
+const projY = (el) => H * 0.46 - (el - pitch) * F;
+function ensurePlace() {       // give every constellation its own fixed place on the 360-degree sky
+  if (!CONS.length || placed === CONS.length) return;
+  const order = [...CONS].sort((a, b) => a.cx - b.cx);
+  order.forEach((c, i) => { c.az = (i / order.length) * TAU; c.el = i % 2 ? -0.05 : 0.07; });
+  placed = CONS.length;
+  tYaw = yaw = order[0].az; 
+}
+function conPt(d, i) {
+  ensurePlace();
+  const U = Math.min(W / 4.2, H * 0.55 / 2.4) * d.sc, st = d.stars[i];
+  const k = (0.25 + zOf(d.id + ':' + i)) * PAR;
+  return { x: projX(d.az) + st[0] * U - camX * k, y: projY(d.el) + st[1] * U - camY * k };
+}
+function pos(m) {
+  if (m.c && CONMAP[m.c.id]) return conPt(CONMAP[m.c.id], m.c.i);
+  const top = H * 0.19;
+  const span = H * 0.55;
+  const k = (0.25 + zOf(m.id)) * PAR;
+  return { x: projX(m.x * TAU) - camX * k, y: projY((0.5 - m.y) * 0.5) - camY * k };
+}
+
+/* ============================================================
+   glow sprites (cached - keeps 300 stars at 60fps)
+   ============================================================ */
+const spriteCache = new Map();
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function sprite(color) {
+  let c = spriteCache.get(color);
+  if (c) return c;
+  const S = 128;
+  c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  grad.addColorStop(0.00, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.09, rgba(color, 0.95));
+  grad.addColorStop(0.26, rgba(color, 0.42));
+  grad.addColorStop(0.58, rgba(color, 0.10));
+  grad.addColorStop(1.00, rgba(color, 0));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, S, S);
+  spriteCache.set(color, c);
+  return c;
+}
+
+/* ============================================================
+   audio - soft chimes, pentatonic so any overlap sounds good
+   ============================================================ */
+const SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+const Sound = {
+  // Intent (persisted) vs. reality (an AudioContext can only start from a gesture).
+  wanted: localStorage.getItem('ssm-sound') === 'on',
+  get on() {
+    return this.wanted && !!this.ctx && this.ctx.state === 'running';
+  },
+  ctx: null,
+  master: null,
+  voices: 0,
+  last: 0,
+
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      this.ctx = new AC();
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.knee.value = 20;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.25;
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.22;
+      this.master.connect(comp);
+      comp.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    return true;
+  },
+
+  toggle() {
+    if (this.wanted && this.on) {
+      // currently audible -> mute
+      this.wanted = false;
+      localStorage.setItem('ssm-sound', 'off');
+      return false;
+    }
+    // turning on: this call happens inside a click, so the context may start
+    if (!this.ensure()) { toast('This browser has no audio support'); return false; }
+    this.wanted = true;
+    localStorage.setItem('ssm-sound', 'on');
+    this.chime(SCALE[5], 0.05, 0.5); // confirmation blip
+    return true;
+  },
+
+  /** pitch rises with how high the star sits in the sky */
+  chime(freq, when = 0, gain = 0.5, dur = 1.5) {
+    if (!this.on || !this.ctx) return;
+    const t = this.ctx.currentTime + when;
+    if (this.voices > 10) return;
+    this.voices++;
+    setTimeout(() => { this.voices = Math.max(0, this.voices - 1); }, (when + dur) * 1000);
+
+    const out = this.ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(gain, t + 0.012);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    out.connect(this.master);
+
+    const o1 = this.ctx.createOscillator();
+    o1.type = 'sine';
+    o1.frequency.value = freq;
+
+    const o2 = this.ctx.createOscillator();
+    o2.type = 'triangle';
+    o2.frequency.value = freq * 2;
+    const g2 = this.ctx.createGain();
+    g2.gain.value = 0.12;
+
+    o1.connect(out);
+    o2.connect(g2); g2.connect(out);
+    o1.start(t); o2.start(t);
+    o1.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  },
+
+  /** called when a star lands */
+  land(mood, y) {
+    if (!this.on) return;
+    const now = performance.now();
+    if (now - this.last < 90) return; // throttle bursts
+    this.last = now;
+    const base = MOODS[mood] ? MOODS[mood].degree : 0;
+    const idx = Math.max(0, Math.min(SCALE.length - 1, base + Math.round((1 - y) * 3)));
+    this.chime(SCALE[idx], 0, 0.45, 1.6);
+  }
+};
+
+/* ============================================================
+   star lifecycle
+   ============================================================ */
+function addMoment(m, opts = {}) {
+  if (!m || !m.id || starMap.has(m.id)) return null;
+  const star = { m, visible: false, born: 0, launched: false };
+  starMap.set(m.id, star);
+
+  if (opts.launch === false || reduceMotion) {
+    star.visible = true;
+    star.born = performance.now();
+  } else {
+    const delay = opts.delay || 0;
+    setTimeout(() => launch(star), delay);
+  }
+  return star;
+}
+
+function launch(star, opts = {}) {
+  if (star.launched && !opts.force) return;
+  star.launched = true;
+  star.visible = false;
+
+  const t = pos(star.m);
+  if (booted && !replaying && (t.x < 90 || t.x > W - 90)) { tYaw += (t.x - W / 2) / F; lastPan = performance.now(); }
+  const dur = reduceMotion ? 1 : (opts.dur || 1750 + Math.random() * 450);
+
+  // enter from a high corner, travel diagonally into the sky
+  const fromRight = Math.random() > 0.5;
+  const angle = (fromRight ? Math.PI - 0.55 : 0.55) + (Math.random() - 0.5) * 0.35;
+  const dist = Math.max(W, H) * 1.15;
+  const sx = t.x + Math.cos(angle) * dist;
+  const sy = t.y - Math.sin(angle) * dist * 0.55 - H * 0.25;
+
+  flying.push({
+    star, sx, sy, tx: t.x, ty: t.y, ox: sx - t.x, oy: sy - t.y,
+    t0: performance.now(), dur,
+    trail: [],
+    color: MOODS[star.m.mood] ? MOODS[star.m.mood].color : MOODS.joy.color,
+    sound: opts.sound !== false
+  });
+}
+
+function burst(x, y, color, power = 1) {
+  if (reduceMotion) return;
+  const n = Math.round(30 * power);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = (0.5 + Math.random() * 2.6) * power;
+    sparks.push({
+      x, y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      life: 1,
+      decay: 0.012 + Math.random() * 0.018,
+      color,
+      size: 1.4 + Math.random() * 1.8
+    });
+  }
+}
+
+/* ============================================================
+   render loop
+   ============================================================ */
+let rafId = null;
+let lastFrame = 0;
+
+function frame(now) {
+  rafId = requestAnimationFrame(frame);
+  ctx.clearRect(0, 0, W, H);
+  stepCamera(now);
+
+  // nebula backdrop (farthest layer, barely moves)
+  if (nebula) {
+    const per = TAU * F, u = (((yaw * F - W / 2) % per) + per) % per, dy = H * 0.46 + pitch * F - nebula.height - camY * 6;
+    ctx.drawImage(nebula, -u - camX * 6, dy, nebula.width * 2, nebula.height * 2);
+    ctx.drawImage(nebula, per - u - camX * 6, dy, nebula.width * 2, nebula.height * 2);
+  }
+
+  // distant stars
+  for (const b of bg) {
+    const a = 0.22 + 0.38 * Math.sin(now / 1000 * b.s * 0.6 + b.p);
+    ctx.fillStyle = `rgba(220,226,255,${a.toFixed(3)})`;
+    const bk = b.d * PAR * 0.8, bx = projX(b.a) - camX * bk, by = projY(b.e) - camY * bk;
+    if (bx < -6 || bx > W + 6 || by < -6 || by > H + 6) continue;
+    ctx.fillRect(bx, by, b.r * (0.7 + b.d * 0.8), b.r * (0.7 + b.d * 0.8));
+  }
+  // near-field bokeh: big soft discs that slide fast, sells the depth
+  ctx.globalCompositeOperation = 'lighter';
+  for (const f of fg) {
+    const fx = f.x * W - camX * PAR * 3.2 * f.d + Math.sin(now / 9000 + f.p) * 14, fy = f.y * H - camY * PAR * 3.2 * f.d;
+    ctx.globalAlpha = f.a;
+    ctx.drawImage(fgSprite, fx - f.r, fy - f.r, f.r * 2, f.r * 2);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+
+  // constellation lines
+  drawConstellations();
+
+  // resting stars
+  for (const s of starMap.values()) {
+    if (!s.visible) continue;
+    const p = pos(s.m);
+    const color = MOODS[s.m.mood] ? MOODS[s.m.mood].color : MOODS.joy.color;
+    const age = (now - s.born) / 1000;
+    const isHot = hoverId === s.m.id || openId === s.m.id;
+
+    let r = 2.6 + Math.min(totalReacts(s.m), 22) * 0.34;
+    r *= (0.75 + 0.55 * zOfM(s.m)) * (1 + 0.10 * Math.sin(now / 780 + p.x * 0.01));
+    if (isHot) r *= 1.45;
+
+    const R = r * 4.6;
+    const dimA = filterMood && filterMood !== s.m.mood ? 0.1 : 1;
+    ctx.globalAlpha = dimA;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(sprite(color), p.x - R, p.y - R, R * 2, R * 2);
+    ctx.globalCompositeOperation = 'source-over';
+    if (r > 3.6) { // diffraction spikes on well-loved stars
+      ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.globalAlpha = dimA * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x - r * 3.2, p.y); ctx.lineTo(p.x + r * 3.2, p.y);
+      ctx.moveTo(p.x, p.y - r * 3.2); ctx.lineTo(p.x, p.y + r * 3.2);
+      ctx.stroke(); ctx.globalAlpha = dimA;
+    }
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(1.1, r * 0.52), 0, 6.2832);
+    ctx.fill();
+    if (s.m.img) {
+      ctx.strokeStyle = '#fff'; ctx.globalAlpha = dimA * 0.5; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.4, 0, 6.2832); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // landing ripple: two quick rings plus a soft bloom
+    if (age < 0.9) {
+      const k = age / 0.9;
+      const ease = 1 - Math.pow(1 - k, 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6 * (1 - k) + 0.4;
+      ctx.globalAlpha = (1 - k) * 0.7;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 6 + ease * 54, 0, 6.2832);
+      ctx.stroke();
+      ctx.globalAlpha = (1 - k) * 0.32;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4 + ease * 30, 0, 6.2832);
+      ctx.stroke();
+      const fr = 8 + ease * 26;
+      ctx.globalAlpha = (1 - k) * 0.45;
+      ctx.drawImage(sprite(color), p.x - fr, p.y - fr, fr * 2, fr * 2);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // shooting stars
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const f = flying[i];
+    const k = Math.min(1, (now - f.t0) / f.dur);
+    const e = 1 - Math.pow(1 - k, 3); // ease-out
+    const tp = pos(f.star.m); f.tx = tp.x; f.ty = tp.y; f.sx = tp.x + f.ox; f.sy = tp.y + f.oy;
+    const x = f.sx + (f.tx - f.sx) * e;
+    const y = f.sy + (f.ty - f.sy) * e;
+
+    f.trail.push({ x, y });
+    if (f.trail.length > 34) f.trail.shift();
+
+    // tail
+    ctx.lineCap = 'round';
+    for (let j = 1; j < f.trail.length; j++) {
+      const a = j / f.trail.length;
+      ctx.strokeStyle = f.color;
+      ctx.globalAlpha = a * a * 0.9;
+      ctx.lineWidth = a * 4.5;
+      ctx.beginPath();
+      ctx.moveTo(f.trail[j - 1].x, f.trail[j - 1].y);
+      ctx.lineTo(f.trail[j].x, f.trail[j].y);
+      ctx.stroke();
+    }
+
+    // head
+    ctx.globalAlpha = 1;
+    const R = 34;
+    ctx.drawImage(sprite(f.color), x - R, y - R, R * 2, R * 2);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(x, y, 3.4, 0, 6.2832);
+    ctx.fill();
+
+    if (k >= 1) {
+      f.star.visible = true;
+      f.star.born = now;
+      burst(f.tx, f.ty, f.color, 1);
+      if (f.sound) Sound.land(f.star.m.mood, f.star.m.y);
+      flying.splice(i, 1);
+    }
+  }
+
+  // particles
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= 0.985;
+    p.vy = p.vy * 0.985 + 0.035;
+    p.life -= p.decay;
+    if (p.life <= 0) { sparks.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawConstellations() {
+  if (!showConst || !CONS.length) return;
+  const slots = {};
+  for (const s of starMap.values()) if (s.visible && s.m.c) (slots[s.m.c.id] = slots[s.m.c.id] || [])[s.m.c.i] = s;
+  const now = performance.now();
+  ctx.lineCap = 'round'; ctx.textAlign = 'center';
+  for (const d of CONS) {
+    const sl = slots[d.id] || [], col = MOODS[d.mood].color, total = d.stars.length;
+    const n = sl.filter(Boolean).length, done = n === total, sel = selCon === d.id;
+    const a = (selCon && !sel ? 0.12 : 1) * (filterMood && filterMood !== d.mood ? 0.12 : 1);
+    const pt = d.stars.map((_, i) => conPt(d, i));
+    const zz = d.stars.map((_, i) => zOf(d.id + ':' + i));
+    // fixed background stars complete the real pattern where nobody has posted yet
+    ctx.fillStyle = '#dfe6ff'; ctx.shadowColor = '#b8c8ff';
+    d.stars.forEach((st, i) => {
+      if (sl[i]) return;
+      const zf = 0.6 + 0.7 * zz[i];
+      ctx.globalAlpha = Math.min(1, a * (st[3] ? 0.8 : 0.5) * zf); ctx.shadowBlur = (st[3] ? 10 : 5) * zf;
+      ctx.beginPath(); ctx.arc(pt[i].x, pt[i].y, (st[3] ? 2.2 : 1.3) * zf, 0, 6.2832); ctx.fill();
+    });
+    // pattern lines: soft everywhere, vivid where both ends are real shooting stars
+    ctx.strokeStyle = col; ctx.shadowColor = col;
+    for (const [p, q] of d.links) {
+      const lit = sl[p] && sl[q];
+      const zl = (zz[p] + zz[q]) / 2, dz = 0.55 + 0.75 * zl;   // far = faint and thin, near = bright and bold
+      ctx.globalAlpha = Math.min(1, a * dz * (lit ? (done ? 0.8 + 0.15 * Math.sin(now / 600) : 0.85) : (sel ? 0.5 : 0.2)));
+      ctx.lineWidth = (lit ? (done ? 2.4 : 1.8) : 1) * (0.7 + 0.6 * zl); ctx.shadowBlur = (lit ? 14 : (sel ? 6 : 0)) * dz;
+      const gr = ctx.createLinearGradient(pt[p].x, pt[p].y, pt[q].x, pt[q].y);
+      gr.addColorStop(0, rgba(col, 0.45 + 0.55 * zz[p])); gr.addColorStop(1, rgba(col, 0.45 + 0.55 * zz[q]));
+      ctx.strokeStyle = gr;
+      ctx.beginPath(); ctx.moveTo(pt[p].x, pt[p].y); ctx.lineTo(pt[q].x, pt[q].y); ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    // star names (all of them when selected, only the brightest otherwise) + highlight rings
+    d.stars.forEach((st, i) => {
+      const q = pt[i];
+      if (sel) { ctx.globalAlpha = 0.8; ctx.lineWidth = 1; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y, 11 + 2 * Math.sin(now / 400 + i), 0, 6.2832); ctx.stroke(); }
+      if (st[2] && (sel || st[3])) { ctx.fillStyle = '#fff'; ctx.globalAlpha = a * (sel ? 0.85 : 0.4); ctx.font = '11px Manrope, sans-serif'; ctx.fillText(st[2], q.x, q.y + 20); }
+    });
+    // identification label
+    const cx = pt.reduce((t, q) => t + q.x, 0) / total, ty = Math.min(...pt.map((q) => q.y)) - 24;
+    ctx.fillStyle = col;
+    if (done) {
+      ctx.globalAlpha = a; ctx.font = 'italic 500 27px Cormorant Garamond, Georgia, serif'; ctx.fillText(d.name, cx, ty);
+      ctx.globalAlpha = a * 0.75; ctx.font = '500 11px Manrope, sans-serif'; ctx.fillText(d.nick + ' \u00b7 pattern formed', cx, ty + 17);
+    } else {
+      ctx.globalAlpha = a * (sel ? 0.95 : 0.55); ctx.font = (sel ? 'italic 500 21px Cormorant Garamond, Georgia, serif' : '500 11px Manrope, sans-serif');
+      ctx.fillText(n ? `${d.name}  ${n}/${total}` : d.name, cx, ty + 8);
+    }
+    if (done && !doneSet.has(d.id)) {
+      doneSet.add(d.id);
+      if (booted) { toast(`${d.name} formed: ${d.nick}`); pt.forEach((q) => burst(q.x, q.y, col, 0.7)); }
+    }
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = 'left';
+}
+rafId = requestAnimationFrame(frame);
+
+/* ============================================================
+   picking + detail card
+   ============================================================ */
+function pick(mx, my) {
+  let best = null, bestD = 30;
+  for (const s of starMap.values()) {
+    if (!s.visible || (filterMood && filterMood !== s.m.mood)) continue;
+    const p = pos(s.m);
+    const d = Math.hypot(p.x - mx, p.y - my);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+
+cv.addEventListener('pointermove', (e) => {
+  const s = pick(e.clientX, e.clientY);
+  hoverId = s ? s.m.id : null;
+  if (!drag) cv.style.cursor = s ? 'pointer' : 'grab';
+}, { passive: true });
+
+let drag = null;
+cv.addEventListener('pointerdown', (e) => {
+  drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false };
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) > 7) { drag.moved = true; closeCard(); cv.style.cursor = 'grabbing'; }
+  if (drag.moved) { tYaw = drag.yaw - dx / F; tPitch = Math.max(-0.3, Math.min(0.3, drag.pitch + dy / F)); lastPan = performance.now(); }
+});
+function endDrag(e) {
+  if (!drag) return;
+  const was = drag; drag = null; cv.style.cursor = 'grab';
+  if (was.moved || e.type === 'pointercancel') return;
+  const s = pick(e.clientX, e.clientY);
+  if (s) openCard(s, e.clientX, e.clientY); else closeCard();
+}
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); tYaw += (e.deltaX || e.deltaY) / F * 0.9; lastPan = performance.now(); }, { passive: false });
+addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+  if (e.key === 'ArrowLeft') { tYaw -= 0.18; lastPan = performance.now(); }
+  if (e.key === 'ArrowRight') { tYaw += 0.18; lastPan = performance.now(); }
+});
+
+const card = document.getElementById('card');
+const cText = document.getElementById('cText');
+const cWho = document.getElementById('cWho');
+const cReacts = document.getElementById('cReacts');
+const cImg = document.getElementById('cImg'), cNote = document.getElementById('cNote'), cConst = document.getElementById('cConst');
+const wishBtn = document.getElementById('wishBtn');
+function paintWish(m) { wishBtn.textContent = `Make a wish · ${m.wishes || 0}`; }
+wishBtn.onclick = () => {
+  const s = starMap.get(openId); if (!s) return;
+  const m = s.m; m.wishes = (m.wishes || 0) + 1; paintWish(m);
+  const p = pos(m);
+  burst(p.x, p.y, '#ffffff', 1.1); burst(p.x, p.y, MOODS[m.mood].color, 0.8);
+  Sound.chime(SCALE[8], 0, 0.4, 1.8);
+  fetch(`/api/moments/${encodeURIComponent(m.id)}/wish`, { method: 'POST' }).catch(() => {});
+};
+
+function ago(t) {
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 45) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  return Math.floor(s / 86400) + ' d ago';
+}
+
+function openCard(star, mx, my) {
+  const m = star.m;
+  openId = m.id;
+  const mood = MOODS[m.mood] || MOODS.joy;
+  card.style.setProperty('--c', mood.color);
+  cText.textContent = m.text;
+  cWho.textContent = `${m.name} · ${mood.label} · ${ago(m.createdAt)}`;
+  cImg.hidden = !m.img; if (m.img) cImg.src = m.img;
+  cNote.textContent = m.note ? '\u201c' + m.note + '\u201d' : '';
+  const cd = m.c && CONS.find((d) => d.id === m.c.id);
+  cConst.textContent = cd ? `Star ${m.c.i + 1} of ${cd.stars.length} in ${cd.name}` : '';
+  renderReacts(m); paintWish(m);
+  card.classList.add('open');
+
+  const w = card.offsetWidth, h = card.offsetHeight;
+  const left = Math.max(12, Math.min(W - w - 12, mx - w / 2));
+  const top = Math.max(12, Math.min(H - h - 12, my + 24));
+  card.style.left = left + 'px';
+  card.style.top = top + 'px';
+}
+
+function closeCard() {
+  openId = null;
+  card.classList.remove('open');
+}
+document.getElementById('cardX').onclick = closeCard;
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCard(); });
+
+function renderReacts(m) {
+  cReacts.innerHTML = '';
+  for (const k in REACTS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.type = k;
+    b.textContent = `${REACTS[k]} ${m.reactions[k] || 0}`;
+    b.setAttribute('aria-label', `React with ${k}, ${m.reactions[k] || 0} so far`);
+    b.onclick = () => react(m, k, b);
+    cReacts.appendChild(b);
+  }
+}
+
+async function react(m, type, btn) {
+  // optimistic: the star grows immediately, the server confirms after
+  m.reactions[type] = (m.reactions[type] || 0) + 1;
+  if (openId === m.id) renderReacts(m);
+  btn = cReacts.querySelector(`[data-type="${type}"]`) || btn;
+  if (btn) btn.classList.add('bump');
+  const p = pos(m);
+  burst(p.x, p.y, (MOODS[m.mood] || MOODS.joy).color, 0.35);
+
+  try {
+    const r = await api(`/api/moments/${encodeURIComponent(m.id)}/react`, { type });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      m.reactions[type] = Math.max(0, (m.reactions[type] || 1) - 1);
+      if (openId === m.id) renderReacts(m);
+      toast(j.error || 'Could not react');
+    }
+  } catch {
+    m.reactions[type] = Math.max(0, (m.reactions[type] || 1) - 1);
+    if (openId === m.id) renderReacts(m);
+    toast('Cannot reach the Lumora server - is it still running?');
+  }
+}
+
+/* ============================================================
+   mood suggestion (keyword based, runs locally, cannot fail)
+   ============================================================ */
+const KEYWORDS = {
+  win: ['offer', 'internship', 'passed', 'pass', 'cleared', 'won', 'win', 'selected', 'promoted',
+        'hired', 'placed', 'shipped', 'launched', 'aced', 'topped', 'job', 'salary', 'prize',
+        'medal', 'certificate', 'first', 'achieved', 'completed', 'finished', 'result'],
+  love: ['mum', 'mom', 'mother', 'dad', 'papa', 'mummy', 'family', 'friend', 'crush', 'girlfriend',
+         'boyfriend', 'wife', 'husband', 'she said yes', 'he said yes', 'called', 'missed', 'hug',
+         'kiss', 'love', 'grandma', 'grandpa', 'sister', 'brother', 'dog', 'cat', 'baby'],
+  thanks: ['thank', 'thanks', 'grateful', 'thankful', 'blessed', 'helped', 'help', 'kind',
+           'stranger', 'teacher', 'neighbour', 'neighbor', 'paid', 'gift', 'surprise', 'laddoo',
+           'free', 'support', 'guidance'],
+  laugh: ['laugh', 'laughed', 'lol', 'haha', 'hehe', 'joke', 'funny', 'hilarious', 'meme',
+          'goofy', 'slipped', 'hiccup', 'cried laughing', 'rofl', 'silly', 'comedy'],
+  joy: ['smile', 'happy', 'rain', 'chai', 'coffee', 'tea', 'sunset', 'sunrise', 'mango', 'music',
+        'dance', 'walk', 'slept', 'sleep', 'food', 'peace', 'calm', 'golden', 'holiday', 'trip',
+        'beach', 'mountain', 'garden', 'morning']
+};
+
+function guessMood(text) {
+  const t = ' ' + String(text || '').toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, ' ') + ' ';
+  if (!t.trim()) return null;
+  let best = null, bestScore = 0;
+  for (const mood of ['win', 'love', 'thanks', 'laugh', 'joy']) {
+    let score = 0;
+    for (const w of KEYWORDS[mood]) {
+      if (t.includes(' ' + w + ' ') || t.includes(' ' + w + 's ')) score += 1;
+      else if (w.includes(' ') && t.includes(w)) score += 1.5;
+    }
+    if (score > bestScore) { bestScore = score; best = mood; }
+  }
+  return bestScore > 0 ? best : null;
+}
+
+/* ============================================================
+   composer
+   ============================================================ */
+const moodsEl = document.getElementById('moods');
+const textEl = document.getElementById('text');
+const countEl = document.getElementById('count');
+const nameEl = document.getElementById('name');
+const sendBtn = document.getElementById('send');
+const form = document.getElementById('form');
+
+function buildMoods() {
+  for (const k in MOODS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mood';
+    b.dataset.mood = k;
+    b.textContent = '';
+    b.title = MOODS[k].label;
+    b.setAttribute('aria-label', MOODS[k].label);
+    b.style.setProperty('--c', MOODS[k].color);
+    b.setAttribute('aria-pressed', k === selectedMood);
+    b.onclick = () => {
+      selectedMood = k;
+      moodManual = true;
+      paintMoods();
+    };
+    moodsEl.appendChild(b);
+  }
+}
+function paintMoods() {
+  for (const b of moodsEl.children) {
+    const on = b.dataset.mood === selectedMood;
+    b.setAttribute('aria-pressed', on);
+    b.classList.toggle('auto', on && !moodManual);
+  }
+  document.documentElement.style.setProperty('--mc', MOODS[selectedMood].color);
+}
+buildMoods();
+paintMoods();
+
+const legend = document.getElementById('legend');
+for (const k in MOODS) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip'; b.dataset.mood = k;
+  b.style.setProperty('--c', MOODS[k].color);
+  b.innerHTML = `<i></i>${MOODS[k].label} <b>0</b>`;
+  b.setAttribute('aria-pressed', 'false');
+  b.onclick = () => {
+    filterMood = filterMood === k ? null : k;
+    for (const c of legend.children) c.setAttribute('aria-pressed', String(c.dataset.mood === filterMood));
+    closeCard();
+  };
+  legend.appendChild(b);
+}
+setInterval(() => {
+  const n = {};
+  for (const s of starMap.values()) if (s.visible) n[s.m.mood] = (n[s.m.mood] || 0) + 1;
+  for (const c of legend.children) c.querySelector('b').textContent = n[c.dataset.mood] || 0;
+}, 800);
+
+function suggestFromText() {
+  if (moodManual) return;
+  const g = guessMood(textEl.value);
+  if (g && g !== selectedMood) {
+    selectedMood = g;
+    paintMoods();
+  }
+}
+
+textEl.addEventListener('input', () => {
+  const n = textEl.value.length;
+  countEl.textContent = `${n} / ${MAX_LEN}`;
+  countEl.classList.toggle('warn', n > MAX_LEN - 20);
+  suggestFromText();
+});
+
+textEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+nameEl.value = localStorage.getItem('ssm-name') || '';
+
+const photoBtn = document.getElementById('photoBtn'), photoIn = document.getElementById('photoIn'), thumb = document.getElementById('thumb');
+photoBtn.onclick = () => photoIn.click();
+thumb.onclick = () => { imgData = null; thumb.hidden = true; photoIn.value = ''; };
+photoIn.onchange = () => {
+  const f = photoIn.files[0]; if (!f) return;
+  const im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, 720 / Math.max(im.width, im.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    let q = 0.72;
+    do { imgData = c.toDataURL('image/jpeg', q); q -= 0.12; } while (imgData.length > 240000 && q > 0.3);
+    thumb.src = imgData; thumb.hidden = false; URL.revokeObjectURL(im.src);
+  };
+  im.onerror = () => toast('Could not read that photo');
+  im.src = URL.createObjectURL(f);
+};
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = textEl.value.trim();
+  if (!text) { toast('Write a happy moment first'); textEl.focus(); return; }
+
+  localStorage.setItem('ssm-name', nameEl.value);
+  sendBtn.disabled = true;
+  const label = sendBtn.textContent;
+  sendBtn.textContent = 'Releasing...';
+
+  try {
+    const r = await api('/api/moments', { text, name: nameEl.value, mood: selectedMood, auto: !moodManual, image: imgData });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      toast(j.error || 'Could not send');
+    } else {
+      textEl.value = '';
+      countEl.textContent = `0 / ${MAX_LEN}`;
+      countEl.classList.remove('warn');
+      moodManual = false;
+      selectedMood = 'joy';
+      paintMoods();
+      imgData = null; thumb.hidden = true; photoIn.value = '';
+      if (j.note) setTimeout(() => toast('\u2728 ' + j.note), 900);
+      // the socket broadcast draws it
+    }
+  } catch {
+    toast('Cannot reach the Lumora server - is it still running?');
+  }
+
+  sendBtn.disabled = false;
+  sendBtn.textContent = label;
+});
+
+/* ============================================================
+   toast
+   ============================================================ */
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ============================================================
+   toolbar
+   ============================================================ */
+const soundBtn = document.getElementById('btnSound');
+function paintSound() {
+  // Three honest states: audible, wanted-but-blocked-until-a-click, off.
+  let label = 'Sound off';
+  if (Sound.on) label = 'Sound on';
+  else if (Sound.wanted) label = 'Tap for sound';
+  SoundState.armed = Sound.wanted && !Sound.on;
+  soundBtn.textContent = label;
+  soundBtn.setAttribute('aria-pressed', String(Sound.on));
+  soundBtn.classList.toggle('on', Sound.on);
+  soundBtn.classList.toggle('armed', SoundState.armed);
+}
+const SoundState = { armed: false };
+paintSound();
+soundBtn.onclick = () => {
+  const on = Sound.toggle();
+  paintSound();
+  if (on) toast('Sound on - stars will chime as they land');
+};
+
+// Browsers block audio until a gesture. If the user already wanted sound,
+// arm it on their first interaction anywhere on the page.
+function armSoundFromGesture() {
+  if (!SoundState.armed) return;
+  if (Sound.ensure()) {
+    Sound.wanted = true;
+    paintSound();
+  }
+  removeEventListener('pointerdown', armSoundFromGesture, true);
+  removeEventListener('keydown', armSoundFromGesture, true);
+}
+addEventListener('pointerdown', armSoundFromGesture, true);
+addEventListener('keydown', armSoundFromGesture, true);
+
+const constBtn = document.getElementById('btnConst');
+constBtn.onclick = () => {
+  showConst = !showConst;
+  constBtn.classList.toggle('on', showConst);
+  constBtn.setAttribute('aria-pressed', String(showConst));
+  toast(showConst ? 'Constellations on' : 'Constellations hidden');
+};
+
+const replayBtn = document.getElementById('btnReplay');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function startOfToday() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+replayBtn.onclick = async () => {
+  if (replaying) return;
+
+  const from = startOfToday();
+  const list = [...starMap.values()]
+    .filter((s) => s.m.createdAt >= from)
+    .sort((a, b) => a.m.createdAt - b.m.createdAt);
+
+  if (!list.length) { toast('No moments today yet - add the first one'); return; }
+
+  replaying = true;
+  const token = ++replayToken;
+  closeCard();
+  replayBtn.disabled = true;
+  replayBtn.textContent = 'Replaying...';
+  toast(`Replaying ${list.length} moments from today, oldest first`);
+
+  // clear the sky, then bring it back one star at a time
+  for (const s of starMap.values()) { s.visible = false; s.launched = false; }
+  await wait(350);
+
+  const gap = list.length > 45 ? 110 : list.length > 25 ? 170 : 260;
+  for (let i = 0; i < list.length; i++) {
+    if (token !== replayToken) break;
+    const s = starMap.get(list[i].m.id);
+    if (s) launch(s, { force: true, sound: true });
+    await wait(gap);
+  }
+
+  await wait(2200);
+  if (token === replayToken) {
+    replaying = false;
+    replayBtn.disabled = false;
+    replayBtn.textContent = "Replay today's sky";
+  }
+};
+
+/* ============================================================
+   realtime
+   ============================================================ */
+const socket = (typeof io === 'function') ? io({ reconnectionDelayMax: 4000 }) : { on() {}, emit() {} };
+const presenceEl = document.getElementById('presence');
+
+socket.on('presence', (n) => { presenceEl.textContent = n; });
+
+socket.on('moment:new', (m) => {
+  if (starMap.has(m.id)) return;
+  addMoment(m, { launch: true });
+  if (!replaying) toast(`✨ ${m.name} released a star`);
+});
+
+socket.on('moment:react', ({ id, reactions }) => {
+  const s = starMap.get(id);
+  if (!s) return;
+  s.m.reactions = reactions;
+  if (openId === id) renderReacts(s.m);
+});
+
+socket.on('moment:wish', ({ id, wishes }) => {
+  const s = starMap.get(id); if (!s) return;
+  const was = s.m.wishes || 0; s.m.wishes = wishes;
+  if (wishes > was) { const p = pos(s.m); burst(p.x, p.y, '#ffffff', 0.8); }
+  if (openId === id) paintWish(s.m);
+});
+
+socket.on('connect', () => {
+  // after a reconnect, pick up anything we missed
+  if (socket._hasConnectedBefore) refresh();
+  socket._hasConnectedBefore = true;
+});
+
+socket.on('disconnect', () => {
+  if (!replaying) toast('Reconnecting to the sky...');
+});
+
+/* ============================================================
+   boot
+   ============================================================ */
+async function refresh() {
+  try {
+    const r = await fetch('/api/moments', { cache: 'no-store' });
+    const list = await r.json();
+    if (!Array.isArray(list)) return;
+    list.forEach((m, i) => addMoment(m, { launch: !reduceMotion, delay: 250 + i * 95 }));
+    setTimeout(() => { booted = true; }, 250 + list.length * 95 + 2600);
+  } catch {
+    toast('Could not reach the sky');
+  }
+}
+
+async function initQr() {
+  const panel = document.getElementById('qrPanel'), box = document.getElementById('qrBox'), link = document.getElementById('qrUrl');
+  const draw = async (u) => {
+    try {
+      const r = await fetch('/api/qr?url=' + encodeURIComponent(u));
+      if (!r.ok) return;
+      box.innerHTML = await r.text();
+      link.textContent = u.replace(/^https?:\/\//, '');
+      panel.classList.add('show');
+    } catch { /* QR is a nice-to-have */ }
+  };
+  let url = localStorage.getItem('ssm-join');
+  if (!url) {
+    url = location.origin;
+    if (['localhost', '127.0.0.1', '::1'].includes(location.hostname)) {
+      try { const info = await (await fetch('/api/info')).json(); url = info.joinUrl || (info.urls && info.urls[0]) || url; } catch {}
+    }
+  }
+  draw(url);
+  box.onclick = () => panel.classList.toggle('big');
+  document.getElementById('qrEdit').onclick = () => {
+    const v = prompt('Paste a public link (run "npm run share") so phones on any network can join. Leave empty to reset.', url);
+    if (v === null) return;
+    if (v.trim() === '') { localStorage.removeItem('ssm-join'); location.reload(); return; }
+    if (/^https?:\/\//.test(v.trim())) { url = v.trim().replace(/\/$/, ''); localStorage.setItem('ssm-join', url); draw(url); }
+    else toast('That does not look like a link');
+  };
+}
+
+fetch('/api/constellations').then((r) => r.json()).then((j) => { if (!Array.isArray(j)) return;
+  CONS = j; CONMAP = Object.fromEntries(j.map((d) => [d.id, d]));
+  const sel = document.getElementById('conSel');
+  for (const d of j) sel.add(new Option(d.name, d.id));
+  buildDial();
+  sel.onchange = () => {
+    selCon = sel.value || null; closeCard();
+    if (selCon && !showConst) constBtn.click();
+    if (selCon) { const d = CONMAP[selCon]; turnToCon(selCon); toast(`${d.name} \u00b7 ${d.nick}`); }
+  };
+}).catch(() => {}).finally(refresh);
+initQr();
+
+// pause the animation when the tab is hidden (saves battery on phones)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  } else if (!rafId) {
+    rafId = requestAnimationFrame(frame);
+  }
+});
+</script>
+</body>
+</html>

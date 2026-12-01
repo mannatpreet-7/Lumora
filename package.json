@@ -1,0 +1,20 @@
+{
+  "name": "shooting-star-moments",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A shared night sky where everyone can release one small happy moment.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "share": "ssh -R 80:localhost:3000 nokey@localhost.run"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.7.5"
+  }
+}
